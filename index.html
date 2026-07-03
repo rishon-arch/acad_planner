@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AcadPlan — Academic Planner</title>
+  <meta name="description" content="A clean, responsive academic planner featuring an 8-subject dashboard with task management, due dates, and completion tracking." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── CSS Custom Properties ─────────────────────────────── */
+    :root {
+      --bg:          #0a0c12;
+      --surface:     #111420;
+      --surface-2:   #181c2c;
+      --surface-3:   #1f2438;
+      --border:      rgba(255,255,255,0.07);
+      --border-glow: rgba(108, 99, 255, 0.45);
+
+      --accent:      #6c63ff;
+      --accent-2:    #a78bfa;
+      --accent-glow: rgba(108, 99, 255, 0.25);
+
+      --green:       #34d399;
+      --green-dim:   rgba(52,211,153,0.15);
+      --red:         #f87171;
+      --amber:       #fbbf24;
+
+      --text-primary:   #f0f2ff;
+      --text-secondary: #8891b0;
+      --text-muted:     #4a5070;
+
+      --radius:    14px;
+      --radius-sm: 8px;
+      --radius-xs: 5px;
+
+      --shadow-card: 0 4px 24px rgba(0,0,0,0.4);
+      --shadow-active: 0 0 0 2px var(--accent), 0 8px 32px rgba(108,99,255,0.3);
+
+      --transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ─── Reset & Base ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ─── Background Orbs ───────────────────────────────────── */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 500px; height: 500px;
+      top: -120px; left: -100px;
+      background: radial-gradient(circle, rgba(108,99,255,0.18) 0%, transparent 70%);
+    }
+    body::after {
+      width: 400px; height: 400px;
+      bottom: -80px; right: -80px;
+      background: radial-gradient(circle, rgba(167,139,250,0.13) 0%, transparent 70%);
+    }
+
+    /* ─── App Shell ─────────────────────────────────────────── */
+    #app {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 60px;
+    }
+
+    /* ─── Header ────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 0 36px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .brand-name {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(130deg, var(--text-primary) 40%, var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .date-chip {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 6px 14px;
+      letter-spacing: 0.01em;
+    }
+
+    .total-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-2);
+      background: rgba(108,99,255,0.1);
+      border: 1px solid rgba(108,99,255,0.2);
+      border-radius: 100px;
+      padding: 6px 14px;
+    }
+
+    .total-badge span { font-size: 1rem; font-weight: 700; }
+
+    /* ─── Section Labels ────────────────────────────────────── */
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── ANTIGRAVITY: Subject Grid (Top Area) ──────────────── */
+    #subjects-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    @media (max-width: 900px) {
+      #subjects-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 520px) {
+      #subjects-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ─── Subject Card ──────────────────────────────────────── */
+    .subject-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition:
+        transform var(--transition),
+        box-shadow var(--transition),
+        border-color var(--transition),
+        background var(--transition);
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .subject-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, transparent 60%, rgba(108,99,255,0.04));
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+
+    .subject-card:hover {
+      transform: translateY(-3px) scale(1.012);
+      box-shadow: var(--shadow-card);
+      border-color: rgba(255,255,255,0.13);
+    }
+
+    .subject-card:hover::before { opacity: 1; }
+
+    .subject-card.active {
+      background: var(--surface-2);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-active);
+      transform: translateY(-4px) scale(1.018);
+    }
+
+    .subject-card.active::before { opacity: 1; }
+
+    /* Color accent stripe */
+    .subject-card .color-stripe {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      background: var(--card-color, var(--accent));
+      opacity: 0.7;
+      transition: opacity var(--transition);
+    }
+    .subject-card.active .color-stripe { opacity: 1; }
+
+    .subject-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .subject-icon {
+      width: 36px; height: 36px;
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+    }
+
+    .task-count-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
+      padding: 5px 10px;
+      border-radius: 100px;
+      background: var(--accent-glow);
+      color: var(--accent-2);
+      border: 1px solid rgba(108,99,255,0.25);
+      transition: background var(--transition), color var(--transition);
+      white-space: nowrap;
+    }
+
+    .task-count-badge.zero {
+      background: var(--green-dim);
+      color: var(--green);
+      border-color: rgba(52,211,153,0.2);
+    }
+
+    .subject-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .subject-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: text;
+    }
+
+    .subject-title.unnamed {
+      color: var(--text-muted);
+      font-style: italic;
+      font-weight: 500;
+    }
+
+    .edit-name-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 3px 5px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      line-height: 1;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity var(--transition), color var(--transition), background var(--transition);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .subject-card:hover .edit-name-btn,
+    .subject-card.active .edit-name-btn {
+      opacity: 1;
+    }
+
+    .edit-name-btn:hover {
+      color: var(--accent-2);
+      background: rgba(108,99,255,0.12);
+    }
+
+    .subject-name-input {
+      width: 100%;
+      background: var(--surface-3);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-xs);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      letter-spacing: -0.01em;
+    }
+
+    .subject-progress {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 3px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 100px;
+      background: var(--card-color, var(--accent));
+      transition: width 0.4s ease;
+    }
+
+    .progress-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* ─── ANTIGRAVITY: Task Panel (Bottom Area) ─────────────── */
+    #task-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      transition: opacity var(--transition);
+    }
+
+    .task-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 28px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .task-panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .panel-subject-icon {
+      width: 42px; height: 42px;
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+
+    .panel-subject-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .panel-subject-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .panel-stats {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 100px;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      background: var(--surface-3);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-pill .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .stat-pill .dot.green { background: var(--green); }
+
+    /* ─── Add Task Form ─────────────────────────────────────── */
+    #add-task-form {
+      display: flex;
+      gap: 10px;
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-3);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    #task-input {
+      flex: 1;
+      min-width: 180px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.875rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    #task-input::placeholder { color: var(--text-muted); }
+
+    #task-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    #task-date {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.875rem;
+      padding: 10px 12px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      color-scheme: dark;
+    }
+
+    #task-date:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      color: var(--text-primary);
+    }
+
+    #add-task-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform var(--transition), box-shadow var(--transition), filter var(--transition);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+
+    #add-task-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px var(--accent-glow);
+      filter: brightness(1.1);
+    }
+
+    #add-task-btn:active { transform: scale(0.97); }
+
+    /* ─── Task List ─────────────────────────────────────────── */
+    #task-list {
+      list-style: none;
+      padding: 8px 0;
+      min-height: 120px;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+
+    #task-list::-webkit-scrollbar { width: 5px; }
+    #task-list::-webkit-scrollbar-track { background: transparent; }
+    #task-list::-webkit-scrollbar-thumb {
+      background: var(--surface-3);
+      border-radius: 100px;
+    }
+
+    /* ─── Task Item ─────────────────────────────────────────── */
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px 28px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      transition: background var(--transition), opacity var(--transition);
+      animation: slideIn 0.25s ease forwards;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .task-item:last-child { border-bottom: none; }
+    .task-item:hover { background: rgba(255,255,255,0.025); }
+
+    .task-item.done { opacity: 0.45; }
+
+    /* Custom Checkbox */
+    .task-checkbox-wrap {
+      position: relative;
+      width: 20px; height: 20px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .task-checkbox-wrap input[type="checkbox"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%; height: 100%;
+      z-index: 2;
+    }
+
+    .check-visual {
+      width: 20px; height: 20px;
+      border-radius: 6px;
+      border: 2px solid var(--border-glow);
+      background: transparent;
+      display: flex; align-items: center; justify-content: center;
+      transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+      pointer-events: none;
+    }
+
+    .task-checkbox-wrap input:checked ~ .check-visual {
+      background: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 10px rgba(52,211,153,0.4);
+    }
+
+    .check-visual svg {
+      width: 11px; height: 11px;
+      stroke: #fff;
+      stroke-width: 2.5;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .task-checkbox-wrap input:checked ~ .check-visual svg { opacity: 1; }
+
+    .task-body {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .task-desc {
+      font-size: 0.875rem;
+      color: var(--text-primary);
+      font-weight: 400;
+      transition: color var(--transition), text-decoration var(--transition);
+      line-height: 1.5;
+    }
+
+    .task-item.done .task-desc {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-due {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 100px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .task-due.upcoming {
+      background: rgba(251,191,36,0.1);
+      color: var(--amber);
+      border: 1px solid rgba(251,191,36,0.2);
+    }
+
+    .task-due.overdue {
+      background: rgba(248,113,113,0.12);
+      color: var(--red);
+      border: 1px solid rgba(248,113,113,0.22);
+    }
+
+    .task-due.done-date {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(52,211,153,0.2);
+    }
+
+    .task-delete {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: var(--radius-xs);
+      font-size: 15px;
+      line-height: 1;
+      transition: color var(--transition), background var(--transition);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .task-delete:hover {
+      color: var(--red);
+      background: rgba(248,113,113,0.1);
+    }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 52px 24px;
+      color: var(--text-muted);
+      text-align: center;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty-state .empty-icon { font-size: 2.4rem; opacity: 0.4; }
+    .empty-state p { font-size: 0.85rem; }
+
+    /* ─── Transition Panel Fade ──────────────────────────────── */
+    .panel-fade-enter {
+      animation: panelFade 0.3s ease forwards;
+    }
+    @keyframes panelFade {
+      from { opacity: 0.3; transform: translateY(6px); }
+      to   { opacity: 1;   transform: translateY(0); }
+    }
+
+    /* ─── Responsive tweaks ─────────────────────────────────── */
+    @media (max-width: 680px) {
+      header { flex-direction: column; align-items: flex-start; gap: 12px; }
+      #add-task-form { gap: 8px; }
+      .task-panel-header { padding: 18px 18px 14px; }
+      .task-item { padding: 12px 18px; }
+      #task-list { max-height: 280px; }
+      #add-task-form { padding: 14px 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── Header ──────────────────────────────────────────── -->
+  <header>
+    <div class="header-brand">
+      <div class="brand-icon">🎓</div>
+      <div class="brand-name">AcadPlan</div>
+    </div>
+    <div class="header-meta">
+      <div class="date-chip" id="date-display">Loading…</div>
+      <div class="total-badge">
+        <span id="global-pending">–</span> tasks pending
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Section: Subject Grid (Antigravity Top Area) ──── -->
+  <p class="section-label">Subjects</p>
+  <div id="subjects-grid" role="list" aria-label="Subject cards"></div>
+
+  <!-- ── Section: Task Panel (Antigravity Bottom Area) ──── -->
+  <p class="section-label">Task Board</p>
+  <div id="task-panel" role="region" aria-label="Task board" aria-live="polite">
+
+    <div class="task-panel-header">
+      <div class="task-panel-title-group">
+        <div class="panel-subject-icon" id="panel-icon" style="background:rgba(108,99,255,0.12);border-color:rgba(108,99,255,0.25)"></div>
+        <div>
+          <div class="panel-subject-name" id="panel-subject-name">Select a subject</div>
+          <div class="panel-subject-sub" id="panel-subject-sub">Click any card above to view its tasks</div>
+        </div>
+      </div>
+      <div class="panel-stats" id="panel-stats"></div>
+    </div>
+
+    <form id="add-task-form" onsubmit="return false;">
+      <input id="task-input"  type="text"  placeholder="Add a new task…" autocomplete="off" aria-label="Task description" />
+      <input id="task-date"   type="date"  aria-label="Due date" />
+      <button id="add-task-btn" type="submit">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Task
+      </button>
+    </form>
+
+    <ul id="task-list" aria-label="Task list"></ul>
+
+  </div>
+</div>
+
+<script>
+/* ── Helpers ────────────────────────────────────────── */
+const $ = (id) => document.getElementById(id);
+
+function fmt(dateStr) {
+  if (!dateStr) return '';
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${names[m-1]} ${d}`;
+}
+
+function isPast(dateStr) {
+  if (!dateStr) return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const [y,m,d] = dateStr.split('-').map(Number);
+  return new Date(y,m-1,d) < today;
+}
+
+function uid() {
+  return Math.random().toString(36).slice(2,10);
+}
+
+/* ── Color Palette per Subject ──────────────────────── */
+const COLORS = [
+  '#6c63ff','#a78bfa','#34d399','#fbbf24',
+  '#f87171','#60a5fa','#f472b6','#38bdf8'
+];
+
+const ICONS = ['⚡','🌳','🔷','🔢','📊','🔌','📝','🌿'];
+
+/* ── Default Seed Data ──────────────────────────────── */
+const today = new Date();
+const D = (offset) => {
+  const d = new Date(today);
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0,10);
+};
+
+function defaultSubjects() {
+  return Array.from({ length: 8 }, (_, i) => ({
+    id: uid(),
+    name: '',           // blank — user fills this in
+    icon: ICONS[i],
+    color: COLORS[i],
+    tasks: [],
+  }));
+}
+
+/* ── Persistence ────────────────────────────────────── */
+const STORAGE_KEY = 'acadplan_v1';
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ subjects, activeSubjectId }));
+  } catch(e) {
+    console.warn('AcadPlan: could not save to localStorage', e);
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.subjects) && parsed.subjects.length === 8) {
+        return { subjects: parsed.subjects, activeSubjectId: parsed.activeSubjectId };
+      }
+    }
+  } catch(e) {
+    console.warn('AcadPlan: could not load from localStorage, using defaults', e);
+  }
+  return null;
+}
+
+/* ── State Init ─────────────────────────────────────── */
+const saved = loadState();
+let subjects         = saved ? saved.subjects         : defaultSubjects();
+let activeSubjectId  = saved ? saved.activeSubjectId  : subjects[0].id;
+// Guard: ensure activeSubjectId still exists (in case of data drift)
+if (!subjects.find(s => s.id === activeSubjectId)) activeSubjectId = subjects[0].id;
+
+/* ── Derived Getters ────────────────────────────────── */
+function getSubject(id) { return subjects.find(s => s.id === id); }
+function pending(tasks)  { return tasks.filter(t => !t.done).length; }
+function complete(tasks) { return tasks.filter(t => t.done).length;  }
+function progress(tasks) {
+  if (!tasks.length) return 0;
+  return Math.round(complete(tasks) / tasks.length * 100);
+}
+
+/* ── Render: Subject Grid ───────────────────────────── */
+function renderGrid() {
+  const grid = $('subjects-grid');
+  grid.innerHTML = '';
+  subjects.forEach(s => {
+    const p = pending(s.tasks);
+    const prog = progress(s.tasks);
+    const isActive = s.id === activeSubjectId;
+    const card = document.createElement('div');
+    card.className = 'subject-card' + (isActive ? ' active' : '');
+    card.setAttribute('role', 'listitem');
+    card.setAttribute('aria-label', `${s.name}, ${p} tasks pending`);
+    card.setAttribute('tabindex', '0');
+    card.style.setProperty('--card-color', s.color);
+    card.dataset.id = s.id;
+    const displayName = s.name || `Subject ${subjects.indexOf(s) + 1}`;
+    const isUnnamed   = !s.name;
+
+    card.innerHTML = `
+      <div class="color-stripe"></div>
+      <div class="subject-card-top">
+        <div class="subject-icon">${s.icon}</div>
+        <div class="task-count-badge ${p === 0 ? 'zero' : ''}" id="badge-${s.id}">
+          ${p === 0 ? '✓ All done' : p + ' left'}
+        </div>
+      </div>
+      <div class="subject-title-wrap">
+        <span class="subject-title${isUnnamed ? ' unnamed' : ''}" title="Click to rename">${escHtml(displayName)}</span>
+        <button class="edit-name-btn" title="Rename subject" aria-label="Rename subject">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+      </div>
+      <div class="subject-progress">
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${prog}%"></div>
+        </div>
+        <div class="progress-label">${prog}% complete • ${s.tasks.length} total</div>
+      </div>
+    `;
+
+    // Select subject on card click (but NOT when editing name)
+    card.addEventListener('click', (e) => {
+      if (!e.target.closest('.edit-name-btn') && !e.target.closest('.subject-name-input') && !e.target.closest('.subject-title')) {
+        selectSubject(s.id);
+      }
+    });
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSubject(s.id); }
+    });
+
+    // Inline rename: triggered by clicking the title text or the pencil button
+    const titleSpan = card.querySelector('.subject-title');
+    const editBtn   = card.querySelector('.edit-name-btn');
+
+    function startRename(e) {
+      e.stopPropagation();
+      const wrap = card.querySelector('.subject-title-wrap');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'subject-name-input';
+      input.value = s.name;
+      input.placeholder = `Subject ${subjects.indexOf(s) + 1}`;
+      input.maxLength = 60;
+      wrap.replaceChildren(input);
+      input.focus();
+      input.select();
+
+      function commit() {
+        const val = input.value.trim();
+        renameSubject(s.id, val);
+      }
+      input.addEventListener('blur',  commit);
+      input.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter')  { ev.preventDefault(); input.blur(); }
+        if (ev.key === 'Escape') { input.value = s.name; input.blur(); }
+        ev.stopPropagation();
+      });
+      input.addEventListener('click', ev => ev.stopPropagation());
+    }
+
+    titleSpan.addEventListener('click', startRename);
+    editBtn.addEventListener('click', startRename);
+
+    grid.appendChild(card);
+  });
+}
+
+/* ── Render: Task Panel ─────────────────────────────── */
+function renderPanel(animate = false) {
+  const s = getSubject(activeSubjectId);
+  if (!s) return;
+
+  // Header
+  const iconEl = $('panel-icon');
+  iconEl.textContent = s.icon;
+  iconEl.style.background = hexToRgba(s.color, 0.12);
+  iconEl.style.borderColor = hexToRgba(s.color, 0.3);
+
+  $('panel-subject-name').textContent = s.name;
+  const p = pending(s.tasks), c = complete(s.tasks);
+  $('panel-subject-sub').textContent = `${s.tasks.length} task${s.tasks.length !== 1 ? 's' : ''} total`;
+
+  $('panel-stats').innerHTML = `
+    <div class="stat-pill"><div class="dot"></div>${p} pending</div>
+    <div class="stat-pill"><div class="dot green"></div>${c} done</div>
+  `;
+
+  // Tasks
+  const list = $('task-list');
+  if (animate) list.classList.remove('panel-fade-enter');
+  list.innerHTML = '';
+
+  if (s.tasks.length === 0) {
+    list.innerHTML = `
+      <li class="empty-state">
+        <div class="empty-icon">🎉</div>
+        <p>No tasks yet — add one above!</p>
+      </li>`;
+    return;
+  }
+
+  // Sort: undone first, then by due date
+  const sorted = [...s.tasks].sort((a,b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (!a.due && !b.due) return 0;
+    if (!a.due) return 1;
+    if (!b.due) return -1;
+    return a.due < b.due ? -1 : 1;
+  });
+
+  sorted.forEach(task => {
+    const li = document.createElement('li');
+    li.className = 'task-item' + (task.done ? ' done' : '');
+    li.dataset.tid = task.id;
+
+    const overdue = !task.done && isPast(task.due);
+    const dueCls  = task.done ? 'done-date' : overdue ? 'overdue' : 'upcoming';
+    const dueLabel = task.due ? fmt(task.due) : '';
+
+    li.innerHTML = `
+      <label class="task-checkbox-wrap" aria-label="Mark task as ${task.done ? 'incomplete' : 'complete'}">
+        <input type="checkbox" ${task.done ? 'checked' : ''} />
+        <div class="check-visual">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="2,6 5,9 10,3"/>
+          </svg>
+        </div>
+      </label>
+      <div class="task-body">
+        <span class="task-desc">${escHtml(task.desc)}</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          ${dueLabel ? `<span class="task-due ${dueCls}">${dueLabel}</span>` : ''}
+          <button class="task-delete" title="Delete task" aria-label="Delete task">✕</button>
+        </div>
+      </div>
+    `;
+
+    li.querySelector('input[type="checkbox"]').addEventListener('change', () => toggleTask(s.id, task.id));
+    li.querySelector('.task-delete').addEventListener('click', () => deleteTask(s.id, task.id));
+    list.appendChild(li);
+  });
+
+  if (animate) {
+    void list.offsetWidth;
+    list.classList.add('panel-fade-enter');
+  }
+}
+
+/* ── Actions ────────────────────────────────────────── */
+function renameSubject(id, newName) {
+  const s = getSubject(id);
+  s.name = newName;
+  saveState();
+  renderGrid();
+  renderPanel(); // update panel header name too
+}
+
+function selectSubject(id) {
+  activeSubjectId = id;
+  saveState();
+  renderGrid();
+  renderPanel(true);
+  $('task-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function toggleTask(subjectId, taskId) {
+  const s = getSubject(subjectId);
+  const t = s.tasks.find(t => t.id === taskId);
+  t.done = !t.done;
+  saveState();
+  renderGrid();
+  renderPanel();
+  updateGlobal();
+}
+
+function deleteTask(subjectId, taskId) {
+  const s = getSubject(subjectId);
+  s.tasks = s.tasks.filter(t => t.id !== taskId);
+  saveState();
+  renderGrid();
+  renderPanel();
+  updateGlobal();
+}
+
+function addTask() {
+  const input = $('task-input');
+  const dateEl = $('task-date');
+  const desc = input.value.trim();
+  if (!desc) { input.focus(); shakeInput(input); return; }
+
+  const s = getSubject(activeSubjectId);
+  s.tasks.push({ id: uid(), desc, due: dateEl.value || null, done: false });
+
+  input.value = '';
+  dateEl.value = '';
+  saveState();
+  renderGrid();
+  renderPanel();
+  updateGlobal();
+  input.focus();
+}
+
+function shakeInput(el) {
+  el.style.borderColor = 'var(--red)';
+  el.style.boxShadow = '0 0 0 3px rgba(248,113,113,0.2)';
+  setTimeout(() => {
+    el.style.borderColor = '';
+    el.style.boxShadow = '';
+  }, 600);
+}
+
+/* ── Global Counter ─────────────────────────────────── */
+function updateGlobal() {
+  const total = subjects.reduce((sum, s) => sum + pending(s.tasks), 0);
+  $('global-pending').textContent = total;
+}
+
+/* ── Date Display ───────────────────────────────────── */
+function renderDate() {
+  const now = new Date();
+  const opts = { weekday:'long', month:'long', day:'numeric', year:'numeric' };
+  $('date-display').textContent = now.toLocaleDateString('en-US', opts);
+}
+
+/* ── Utilities ──────────────────────────────────────── */
+function escHtml(str) {
+  return str.replace(/[&<>"']/g, m =>
+    ({  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'  }[m]));
+}
+
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/* ── Event Wiring ───────────────────────────────────── */
+$('add-task-btn').addEventListener('click', addTask);
+$('task-input').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+/* ── Boot ───────────────────────────────────────────── */
+renderDate();
+renderGrid();
+renderPanel();
+updateGlobal();
+</script>
+</body>
+</html>
